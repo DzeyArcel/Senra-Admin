@@ -1,26 +1,55 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { db } from "../firebase/firebase.js";
+import { doc, getDoc } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 
 export default function Login() {
   const [pin, setPin] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  function handleLogin() {
-    if (pin === "1234") {
-      localStorage.setItem("admin_passcode", "1234");
-      window.location.assign("/"); // smooth redirect to dashboard layout
-    } else {
-      alert("❗ Incorrect PIN");
-      setPin("");
+  async function handleLogin() {
+    if (pin.length < 4) return;
+    setLoading(true);
+
+    try {
+      // Fetch PIN from Firestore
+      const ref = doc(db, "admin", "config");
+      const snap = await getDoc(ref);
+
+      if (!snap.exists()) {
+        alert("⚠ Admin configuration missing in Firestore.");
+        setLoading(false);
+        return;
+      }
+
+      const realPin = snap.data().pin;
+
+      if (pin === realPin) {
+        // Save secure session
+        localStorage.setItem("admin_session", "active");
+
+        // Navigate to dashboard
+        navigate("/", { replace: true });
+      } else {
+        alert("❗ Incorrect PIN");
+      }
+
+      setPin(""); // reset input
+
+    } catch (err) {
+      console.error(err);
+      alert("Server error. Try again.");
     }
+
+    setLoading(false);
   }
 
   return (
     <div className="w-screen h-screen flex items-center justify-center bg-[#0A0F1B] relative overflow-hidden">
-
-      {/* Background Gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-[#0A1122] via-[#112240] to-[#0A1122]" />
 
-      {/* Login Panel */}
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -35,7 +64,6 @@ export default function Login() {
           w-[620px] h-auto
         "
       >
-
         {/* Logo */}
         <div className="flex justify-center mb-7 mt-3">
           <div className="bg-teal-500 w-20 h-20 rounded-xl flex items-center justify-center text-white font-bold text-3xl shadow-lg">
@@ -43,12 +71,10 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Title */}
         <h1 className="text-center text-white font-semibold text-5xl mb-3 tracking-tight">
           Senra Admin Login
         </h1>
 
-        {/* Subtitle */}
         <p className="text-center text-teal-300/60 text-lg mb-8">
           Enter 4-digit secure PIN to continue
         </p>
@@ -70,10 +96,10 @@ export default function Login() {
           "
         />
 
-        {/* Login Button – updated color to match Figma better */}
+        {/* Login Button */}
         <button
           onClick={handleLogin}
-          disabled={pin.length < 4}
+          disabled={loading || pin.length < 4}
           className="
             w-full h-[66px]
             bg-teal-600 text-white text-2xl font-bold mt-6 rounded-xl
@@ -81,16 +107,10 @@ export default function Login() {
             transition disabled:opacity-30
           "
         >
-          Login
+          {loading ? "Checking..." : "Login"}
         </button>
 
-        {/* Demo PIN */}
-        <p className="text-center text-gray-400/30 text-sm mt-5 select-none">
-          Demo PIN: 1234
-        </p>
-
       </motion.div>
-
     </div>
   );
 }
