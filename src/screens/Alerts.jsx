@@ -28,12 +28,11 @@ function LocationIcon() {
   );
 }
 
-// Format timestamps
+// Time formatter
 function timeAgo(ts) {
   if (!ts) return "—";
   const date = ts.toDate ? ts.toDate() : new Date(ts);
-  const now = new Date();
-  const diff = Math.floor((now - date) / 1000);
+  const diff = Math.floor((Date.now() - date.getTime()) / 1000);
 
   if (diff < 60) return "Just now";
   if (diff < 3600) return Math.floor(diff / 60) + " min ago";
@@ -44,13 +43,13 @@ function timeAgo(ts) {
 export default function Alerts() {
   const [alerts, setAlerts] = useState([]);
 
-  // ============================================================
-  // REAL-TIME ALERTS FETCH
-  // ============================================================
   useEffect(() => {
     document.body.style.overflowX = "hidden";
 
-    const q = query(collection(db, "alerts"), orderBy("timestamp", "desc"));
+    const q = query(
+      collection(db, "alerts"),
+      orderBy("timestamp", "desc")
+    );
 
     const unsubscribe = onSnapshot(q, async (snap) => {
       const list = [];
@@ -58,17 +57,18 @@ export default function Alerts() {
       for (const d of snap.docs) {
         const a = d.data();
 
-        // ---------- GET CAREGIVER NAME ----------
         let caregiverName = "Unknown Caregiver";
-        if (a.caregiverId) {
+
+        // FIXED ✔— supports firmware V12
+        if (a.caregiverId && a.caregiverId !== "DEFAULT") {
           const cSnap = await getDoc(doc(db, "caregivers", a.caregiverId));
-          if (cSnap.exists()) caregiverName = cSnap.data().name || caregiverName;
+          if (cSnap.exists()) {
+            caregiverName = cSnap.data().name || caregiverName;
+          }
         }
 
-        // ---------- GET DEVICE OWNER ----------
-        let deviceName = a.deviceId || "Unknown Device";
+        const deviceName = a.deviceId || "Unknown Device";
 
-        // Safe fallback for location string
         const locationText =
           a.location ||
           `${a.lat ?? "?"}, ${a.lng ?? "?"}`;
@@ -88,9 +88,6 @@ export default function Alerts() {
     return () => unsubscribe();
   }, []);
 
-  // ============================================================
-  // DELETE ALERT
-  // ============================================================
   async function handleDelete(id) {
     if (!confirm("Delete this alert?")) return;
     await deleteDoc(doc(db, "alerts", id));
@@ -99,7 +96,6 @@ export default function Alerts() {
   return (
     <div className="w-full min-h-screen text-white mx-auto pl-5 sm:pl-6 overflow-x-hidden">
 
-      {/* Header */}
       <div className="mb-6">
         <h1 className="text-[38px] font-semibold tracking-tight text-teal-400 opacity-95">
           Alert Management
@@ -109,7 +105,6 @@ export default function Alerts() {
         </p>
       </div>
 
-      {/* Alert Stats */}
       <div className="mb-6">
         <div className="inline-flex">
           <div className="bg-[#0A162A]/35 border border-white/6 rounded-xl px-8 py-5 min-w-[130px] shadow-md">
@@ -121,7 +116,6 @@ export default function Alerts() {
         </div>
       </div>
 
-      {/* Alert Cards */}
       <section className="flex flex-col gap-6 pb-10 w-full">
         {alerts.length === 0 && (
           <p className="text-white/40 text-sm pl-2">No fall alerts recorded.</p>
@@ -154,13 +148,20 @@ export default function Alerts() {
                 <h2 className="text-[18px] font-medium text-teal-100 mb-[3px]">
                   Fall Detected — {a.deviceName}
                 </h2>
-                <span className="inline-flex items-center gap-2 bg-green-500/15 border border-green-500/25 px-3 py-[3px] rounded-full text-[10px] text-green-200/85">
-                  ✅ Alert Delivered
-                </span>
+
+                {(a.delivered === false || a.delivered === null) ? (
+                  <span className="inline-flex items-center gap-2 bg-yellow-500/15 border border-yellow-500/25 px-3 py-[3px] rounded-full text-[10px] text-yellow-200/85">
+                    ⚠️ Pending Delivery
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-2 bg-green-500/15 border border-green-500/25 px-3 py-[3px] rounded-full text-[10px] text-green-200/85">
+                    ✅ Delivered
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Info Row */}
+            {/* Information */}
             <div className="flex flex-wrap gap-8 text-[12px] text-white/55 font-light tracking-wide mb-4">
 
               <div>
@@ -179,7 +180,7 @@ export default function Alerts() {
               </div>
             </div>
 
-            {/* Location Box */}
+            {/* Location */}
             <div className="bg-[#101B33]/40 border border-white/8 rounded-xl px-5 py-3 w-full">
               <p className="text-[12px] text-white/60 mb-1">Location</p>
 
@@ -192,7 +193,6 @@ export default function Alerts() {
                 {a.lat && a.lng ? `${a.lat}, ${a.lng}` : "No GPS data"}
               </p>
 
-              {/* 🔗 Map URL */}
               {(a.lat && a.lng) && (
                 <>
                   <a
