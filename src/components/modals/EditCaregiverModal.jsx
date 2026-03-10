@@ -1,102 +1,84 @@
-/* ============================
-   EditCaregiverModal.jsx
-   ============================ */
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 
-export default function EditCaregiverModal({ caregiver, onClose }) {
-  const [name, setName] = useState(caregiver.name);
-  const [phone, setPhone] = useState(caregiver.phone);
+export default function EditCaregiverModal({ device, onClose }) {
+  const [name, setName] = useState(
+    device.caregiver === "Unassigned" ? "" : device.caregiver
+  );
+  const [phone, setPhone] = useState(device.phone || "");
   const [loading, setLoading] = useState(false);
 
   const handleSave = async () => {
-    if (!name.trim()) {
-      alert("Name cannot be empty.");
-      return;
-    }
-    if (!phone.trim()) {
-      alert("Phone number cannot be empty.");
+    if (!name || !phone) {
+      alert("Fill all fields");
       return;
     }
 
-    setLoading(true);
+    if (!device.caregiverId) {
+      alert("No caregiver assigned to this device.");
+      return;
+    }
+
     try {
-      await updateDoc(doc(db, "caregivers", caregiver.id), { name, phone });
-      onClose(true); // success
+      setLoading(true);
+
+      // ✅ UPDATE CAREGIVER DOC
+      await updateDoc(doc(db, "caregivers", device.caregiverId), {
+        name,
+        phone,
+      });
+
+      onClose(true);
     } catch (err) {
       console.error("Update failed:", err);
-      onClose(false);
+      alert("Failed to update caregiver");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <motion.div
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="
-          bg-[#0C1624]/95 border border-white/10 
-          rounded-2xl p-7 w-full max-w-md text-white shadow-2xl
-        "
-      >
-        <h2 className="text-2xl font-semibold text-teal-400 mb-5">
-          Edit Caregiver
-        </h2>
+    <motion.div
+      initial={{ scale: 0.95, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      className="bg-slate-900 p-6 rounded-xl w-[400px] border border-white/10"
+    >
+      <h2 className="text-lg font-semibold mb-4 text-cyan-400">
+        Edit Caregiver
+      </h2>
 
-        {/* NAME INPUT */}
-        <label className="text-sm text-white/70">Full Name</label>
-        <input
-          className="
-            w-full mt-1 mb-4 px-4 py-2 
-            rounded-lg bg-white/5 border border-white/15 
-            focus:border-teal-400 outline-none transition
-          "
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+      <input
+        className="w-full mb-3 p-2 rounded bg-slate-800 text-white"
+        placeholder="Caregiver name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
 
-        {/* PHONE INPUT */}
-        <label className="text-sm text-white/70">Phone Number</label>
-        <input
-          className="
-            w-full mt-1 mb-6 px-4 py-2 
-            rounded-lg bg-white/5 border border-white/15 
-            focus:border-teal-400 outline-none transition
-          "
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
+      <input
+        className="w-full mb-4 p-2 rounded bg-slate-800 text-white"
+        placeholder="Phone number"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
 
-        {/* BUTTONS */}
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={() => onClose(false)}
-            className="
-              px-4 py-2 rounded-lg 
-              bg-white/10 hover:bg-white/20 
-              transition text-sm
-            "
-          >
-            Cancel
-          </button>
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => onClose(false)}
+          className="px-4 py-2 rounded bg-slate-700 text-white"
+        >
+          Cancel
+        </button>
 
-          <button
-            onClick={handleSave}
-            disabled={loading}
-            className="
-              px-4 py-2 rounded-lg 
-              bg-teal-500/40 border border-teal-500/60 
-              hover:bg-teal-500/60 transition 
-              text-sm text-white 
-            "
-          >
-            {loading ? "Saving..." : "Save Changes"}
-          </button>
-        </div>
-      </motion.div>
-    </div>
+        <button
+          onClick={handleSave}
+          disabled={loading}
+          className="px-4 py-2 rounded bg-cyan-500 text-black font-semibold disabled:opacity-60"
+        >
+          {loading ? "Saving..." : "Save"}
+        </button>
+      </div>
+    </motion.div>
   );
 }

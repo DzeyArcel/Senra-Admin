@@ -13,7 +13,9 @@ export default function Dashboard() {
   const [devices, setDevices] = useState([]);
   const [alerts, setAlerts] = useState([]);
 
+  // ===============================
   // LIVE DEVICE LISTENER
+  // ===============================
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "devices"), (snap) => {
       const list = [];
@@ -21,9 +23,8 @@ export default function Dashboard() {
         const d = doc.data();
         list.push({
           id: doc.id,
-          status: d.status || "offline",
           battery: d.batteryLevel ?? 0,
-          lastSync: d.lastSync || null,
+          lastSync: d.lastSync ?? null,
         });
       });
       setDevices(list);
@@ -32,7 +33,9 @@ export default function Dashboard() {
     return () => unsub();
   }, []);
 
+  // ===============================
   // LIVE ALERT LISTENER (LATEST 10)
+  // ===============================
   useEffect(() => {
     const q = query(
       collection(db, "alerts"),
@@ -49,20 +52,48 @@ export default function Dashboard() {
     return () => unsub();
   }, []);
 
-  // STATS CALCULATION
+  // ===============================
+  // ONLINE LOGIC (FIRMWARE-ALIGNED)
+  // ===============================
+  function isOnline(lastSync) {
+    if (!lastSync) return false;
+
+    let date;
+    if (lastSync.seconds) {
+      date = new Date(lastSync.seconds * 1000);
+    } else {
+      date = new Date(lastSync);
+    }
+
+    return Date.now() - date.getTime() <= 20000; // 20s heartbeat
+  }
+
+  // ===============================
+  // STATS
+  // ===============================
   const totalDevices = devices.length;
-  const onlineDevices = devices.filter((d) => d.status === "online").length;
+  const onlineDevices = devices.filter((d) => isOnline(d.lastSync)).length;
   const offlineDevices = totalDevices - onlineDevices;
   const lowBattery = devices.filter((d) => d.battery < 30).length;
 
-  const recentFalls = alerts.length; // last 10 only
+  const recentFalls = alerts.filter(
+    (a) => a.status === "sent" || a.status === "handled"
+  ).length;
 
-  // Format lastSync into "X min ago"
-  function timeAgo(date) {
-    if (!date) return "—";
-    const ts = new Date(date);
-    const now = new Date();
-    const diff = Math.floor((now - ts) / 1000);
+  // ===============================
+  // TIME FORMATTER
+  // ===============================
+  function timeAgo(raw) {
+    if (!raw) return "—";
+
+    let date;
+    if (raw.seconds) {
+      date = new Date(raw.seconds * 1000);
+    } else {
+      date = new Date(raw);
+    }
+
+    const diff = Math.floor((Date.now() - date) / 1000);
 
     if (diff < 60) return "Just now";
     if (diff < 3600) return Math.floor(diff / 60) + " min ago";
@@ -72,29 +103,29 @@ export default function Dashboard() {
 
   return (
     <div className="w-full text-white max-w-[1200px] mx-auto pl-8 sm:pl-3">
-      {/* Header */}
+      {/* HEADER */}
       <div className="mb-10 text-center sm:text-left">
-        <h1 className="text-[38px] font-[600] tracking-tight text-teal-400 opacity-95">
+        <h1 className="text-[38px] font-[600] tracking-tight text-teal-400">
           Device Dashboard
         </h1>
-        <p className="text-[16px] text-white/40 font-[330] mt-1">
+        <p className="text-[16px] text-white/40 mt-1">
           Monitor system status and recent activity
         </p>
       </div>
 
-      {/* Statistics */}
+      {/* STATS */}
       <section className="grid grid-cols-2 sm:grid-cols-3 gap-6 mb-11">
         <StatBox
           icon="⚙️"
           label="Total Devices"
-          sub={`${onlineDevices} Online`}
+          sub={`${onlineDevices} Online • ${offlineDevices} Offline`}
           value={totalDevices}
         />
 
         <StatBox
-          icon="⚠️"
-          label="Recent Falls Detected"
-          sub="Latest Alerts"
+          icon="🚨"
+          label="Recent Falls"
+          sub="Last 10 alerts"
           value={recentFalls}
         />
 
@@ -103,10 +134,11 @@ export default function Dashboard() {
           label="Low Battery"
           sub="< 30%"
           value={lowBattery}
+          danger={lowBattery > 0}
         />
       </section>
 
-      {/* Recent Activity */}
+      {/* RECENT ACTIVITY */}
       <section className="bg-[#0F172A]/18 border border-white/4 rounded-3xl p-6 shadow-[0_0_36px_rgba(0,0,0,0.3)]">
         <h3 className="text-white/60 text-lg font-[410] mb-[14px]">
           📌 Recent Activity
@@ -122,7 +154,7 @@ export default function Dashboard() {
               key={a.id}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
+              transition={{ delay: i * 0.05 }}
               className="bg-[#1E293B]/22 border border-white/6 rounded-2xl p-4 flex items-center justify-between hover:bg-white/7 transition"
             >
               <div className="flex items-center gap-3">
@@ -132,7 +164,7 @@ export default function Dashboard() {
                     Fall Detected
                   </p>
                   <p className="text-[11px] text-white/40">
-                    {a.deviceId || "Unknown"} • {a.caregiverName || "—"}
+                    {a.deviceId || "Unknown device"}
                   </p>
                 </div>
               </div>
@@ -147,22 +179,26 @@ export default function Dashboard() {
   );
 }
 
-/* 📦 Small Component */
-function StatBox({ icon, label, sub, value }) {
+// ===============================
+// STAT BOX
+// ===============================
+function StatBox({ icon, label, sub, value, danger }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       whileHover={{ scale: 1.02 }}
-      className="bg-[#0F172A]/40 border border-white/6 rounded-3xl p-[24px] shadow-[0_0_32px_rgba(0,0,0,0.25)] flex flex-col justify-between min-h-[150px]"
+      className={`bg-[#0F172A]/40 border ${
+        danger ? "border-red-500/40" : "border-white/6"
+      } rounded-3xl p-[24px] shadow-[0_0_32px_rgba(0,0,0,0.25)] flex flex-col justify-between min-h-[150px]`}
     >
       <div>
-        <div className="text-2xl mb-[14px] opacity-80 text-teal-400">{icon}</div>
+        <div className="text-2xl mb-[14px] text-teal-400">{icon}</div>
         <p className="text-lg font-[420] text-teal-200">{label}</p>
         <p className="text-[12px] text-white/40 mt-1">{sub}</p>
       </div>
-      <h2 className="text-right text-[52px] font-[650] text-teal-400 opacity-98 mt-4">
+      <h2 className="text-right text-[52px] font-[650] text-teal-400 mt-4">
         {value}
       </h2>
     </motion.div>

@@ -40,13 +40,6 @@ function IconCaregivers() {
   );
 }
 
-function IconSystem() {
-  return (
-    <svg className="w-5 h-5 opacity-70 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
 
 /* White Exit Icon */
 function IconExit() {
@@ -64,7 +57,6 @@ const iconMap = {
   Devices: IconDevices,
   Alerts: IconAlerts,
   Caregivers: IconCaregivers,
-  System: IconSystem,
 };
 
 export default function Sidebar() {
@@ -76,7 +68,6 @@ export default function Sidebar() {
     { name: "Devices", path: "/devices" },
     { name: "Alerts", path: "/alerts" },
     { name: "Caregivers", path: "/caregivers" },
-    { name: "System", path: "/system" },
   ];
 
   // 🔒 Proper logout (admin_session)

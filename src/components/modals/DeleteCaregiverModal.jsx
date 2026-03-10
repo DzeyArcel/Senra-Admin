@@ -1,54 +1,56 @@
-/* ============================
-   DeleteCaregiverModal.jsx
-   ============================ */
 import { motion } from "framer-motion";
-import { doc, deleteDoc } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase/firebase";
 
-export default function DeleteCaregiverModal({ caregiver, onClose }) {
+export default function DeleteCaregiverModal({ device, onClose }) {
   const handleDelete = async () => {
+    if (!device.caregiverId) {
+      alert("No caregiver assigned to this device.");
+      return;
+    }
+
     try {
-      await deleteDoc(doc(db, "caregivers", caregiver.id));
-      onClose(true); // success
+      // ✅ SOURCE OF TRUTH
+      await updateDoc(doc(db, "caregivers", device.caregiverId), {
+        pairedDevice: "",
+      });
+
+      onClose(true);
     } catch (err) {
-      console.error("Delete failed:", err);
-      onClose(false);
+      console.error("Unassign failed:", err);
+      alert("Failed to remove caregiver");
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <motion.div
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-[#120A0A]/90 border border-red-700/40 rounded-2xl p-7 w-full max-w-md text-white shadow-2xl"
-      >
-        <h2 className="text-2xl font-semibold text-red-400 mb-4">
-          Delete Caregiver
-        </h2>
+    <motion.div
+      initial={{ scale: 0.95, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      className="bg-slate-900 p-6 rounded-xl w-[360px] border border-white/10"
+    >
+      <h2 className="text-lg font-semibold text-red-400 mb-3">
+        Remove Caregiver
+      </h2>
 
-        <p className="text-[15px] text-red-200/90 leading-relaxed mb-7">
-          Are you sure you want to delete <b>{caregiver.name}</b>?  
-          <br />
-          This action is permanent and cannot be undone.
-        </p>
+      <p className="text-slate-400 mb-5">
+        Remove caregiver from <b>{device.device}</b>?
+      </p>
 
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={() => onClose(false)}
-            className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm transition"
-          >
-            Cancel
-          </button>
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => onClose(false)}
+          className="px-4 py-2 rounded bg-slate-700 text-white"
+        >
+          Cancel
+        </button>
 
-          <button
-            onClick={handleDelete}
-            className="px-4 py-2 rounded-lg bg-red-500/40 border border-red-500/50 hover:bg-red-500/60 text-white text-sm transition"
-          >
-            Delete
-          </button>
-        </div>
-      </motion.div>
-    </div>
+        <button
+          onClick={handleDelete}
+          className="px-4 py-2 rounded bg-red-500 text-black font-semibold"
+        >
+          Remove
+        </button>
+      </div>
+    </motion.div>
   );
 }

@@ -4,7 +4,6 @@ import Dashboard from "./screens/Dashboard.jsx";
 import Devices from "./screens/Devices.jsx";
 import Alerts from "./screens/Alerts.jsx";
 import Caregivers from "./screens/Caregivers.jsx";
-import System from "./screens/System.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 
 function Layout({ children }) {
@@ -88,17 +87,6 @@ export default function App() {
           }
         />
 
-        {/* System */}
-        <Route
-          path="/system"
-          element={
-            <ProtectedWrapper>
-              <Layout>
-                <System />
-              </Layout>
-            </ProtectedWrapper>
-          }
-        />
 
         {/* Unknown routes → redirect */}
         <Route path="*" element={<Navigate to="/login" replace />} />
